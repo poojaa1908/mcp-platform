@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MCP Chatbot</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      height: 100vh;
+      display: flex;
+    }
+    .sidebar {
+      width: 200px;
+      background: #2f2f4f;
+      color: white;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    .chat-item {
+      padding: 8px;
+      margin-bottom: 6px;
+      background: #444;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .chat-item:hover { background: #666; }
+    .main {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .app {
+      width: 420px;
+      height: 650px;
+      background: white;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      background: #4b5bdc;
+      color: white;
+      padding: 14px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .chat-area {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+      background: #f7f7fb;
+    }
+    .bubble {
+      max-width: 75%;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 14px;
+      font-size: 14px;
+    }
+    .user { background:#4b5bdc;color:white;margin-left:auto; }
+    .bot { background:#e6e6ef;color:#333;margin-right:auto; }
+    .footer {
+      display: flex;
+      padding: 10px;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background:#4b5bdc;
+      color:white;
+      border:none;
+      border-radius:8px;
+      padding:8px 12px;
+      cursor:pointer;
+    }
+  </style>
+</head>
+
+<body>
+<div class="sidebar">
+  <button onclick="newChat()" style="width:100%;margin-bottom:10px">➕ New Chat</button>
+  <div id="chatList"></div>
+</div>
+
+<div class="main">
+  <div class="app">
+    <div class="header">MCP Chatbot</div>
+
+    <div style="padding:8px">
+      <input id="u" placeholder="Username">
+      <input id="p" type="password" placeholder="Password">
+      <button onclick="login()">Login</button>
+    </div>
+
+    <div class="chat-area" id="chat"></div>
+
+    <div class="footer">
+      <input id="msg" placeholder="Type message"
+             onkeydown="if(event.key==='Enter')send()">
+      <button onclick="send()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let chatId=null;
+
+function bubble(text,cls){
+  const d=document.createElement("div");
+  d.className="bubble "+cls;
+  d.innerText=text;
+  chat.appendChild(d);
+  chat.scrollTop=999999;
+}
+
+function login(){
+  fetch("/login",{method:"POST",
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:u.value,password:p.value})
+  }).then(()=>alert("Logged in"));
+}
+
+function newChat(){
+  fetch("/chat/new",{method:"POST"})
+  .then(r=>r.json())
+  .then(d=>{
+    chatId=d.chat_id;
+    chat.innerHTML="";
+    addChatItem(chatId);
+  });
+}
+
+function addChatItem(id){
+  const div=document.createElement("div");
+  div.className="chat-item";
+  div.innerText=id.slice(0,8);
+  div.onclick=()=>loadChat(id);
+  chatList.prepend(div);
+}
+
+function loadChat(id){
+  chatId=id;
+  chat.innerHTML="";
+  fetch(`/chat/${id}`)
+  .then(r=>r.json())
+  .then(d=>{
+    d.messages.forEach(m=>{
+      bubble(m.user,"user");
+      bubble(m.bot,"bot");
+    });
+  });
+}
+
+function send(){
+  if(!msg.value) return;
+  bubble(msg.value,"user");
+
+  fetch("/chat",{method:"POST",
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({message:msg.value,chat_id:chatId})
+  })
+  .then(r=>r.json())
+  .then(d=>{
+    chatId=d.chat_id;
+    bubble(d.blocked?("❌ "+d.reason):d.response,"bot");
+    msg.value="";
+  });
+}
+</script>
+</body>
+</html>
